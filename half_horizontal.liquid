@@ -1,0 +1,27 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css">
+{% assign names = "Outer Sunset,Richmond,Mission,SoMa,Potrero Hill,Bernal Heights,Noe Valley,Marina,Bayview,Lakeshore" | split: "," %}
+{% assign unit = data[0].current_units.temperature_2m %}
+{% assign tmin = 999 %}{% assign tmax = -999 %}{% for loc in data %}{% assign t = loc.current.temperature_2m | round %}{% if t < tmin %}{% assign tmin = t %}{% endif %}{% if t > tmax %}{% assign tmax = t %}{% endif %}{% endfor %}
+{% capture icons_s %}{% for loc in data %}{% assign code = loc.current.weather_code %}{% assign wind = loc.current.wind_speed_10m %}{% assign is_day = loc.current.is_day %}{% if code == 95 or code == 96 or code == 99 %}ti-bolt{% elsif code == 71 or code == 73 or code == 75 or code == 77 or code == 85 or code == 86 %}ti-snowflake{% elsif code == 61 or code == 63 or code == 65 or code == 66 or code == 67 or code == 80 or code == 81 or code == 82 %}ti-cloud-rain{% elsif code == 51 or code == 53 or code == 55 or code == 56 or code == 57 %}ti-droplet{% elsif code == 45 or code == 48 %}ti-cloud-fog{% elsif wind >= 25 %}ti-wind{% elsif code == 0 %}{% if is_day == 1 %}ti-sun{% else %}ti-moon{% endif %}{% elsif code == 1 %}{% if is_day == 1 %}ti-sun{% else %}ti-moon{% endif %}{% elsif code == 2 %}ti-cloud{% elsif code == 3 %}ti-cloud{% else %}ti-cloud{% endif %};{% endfor %}{% endcapture %}
+{% assign icons = icons_s | split: ";" %}
+<div class="flex flex--col flex--stretch-x w--full h--full gap--none">
+  <div class="flex w--full grow h--min-0 gap--small">
+    <div class="w--96 lg:w--[30cqw] h--min-0 lg:portrait:hidden">
+      <img src="__BASE_MAP_DATA_URI__" class="image image-dither image--contain w--full h--full" alt="Map of San Francisco" />
+    </div>
+    <div class="flex flex--col flex--stretch-x gap--small grow h--min-0 p--2">
+      {% if data.size > 0 %}
+      <div class="label label--small lg:label--large">Warmest &rarr; Coldest</div>
+      <div class="flex flex--col flex--stretch-x gap--none">
+        {% assign n = 0 %}{% for r in (1..10) %}{% for loc in data %}{% assign lt = loc.current.temperature_2m | round %}{% assign warmer = 0 %}{% for other in data %}{% assign ot = other.current.temperature_2m | round %}{% if ot > lt %}{% assign warmer = warmer | plus: 1 %}{% endif %}{% endfor %}{% assign rank = warmer | plus: 1 %}{% if rank == r %}{% assign n = n | plus: 1 %}{% assign li = forloop.index0 %}<div class="flex"><span class="label label--small lg:label--xlarge lg:portrait:label--xxlarge text--right w--6 lg:portrait:w--10 text--bold">{{ n }}.</span><span class="label label--small lg:label--xlarge lg:portrait:label--xxlarge grow text--bold">{{ names[li] }}</span><span class="label label--small lg:label--xlarge lg:portrait:label--xxlarge text--bold">{{ lt }}° <i class="ti {{ icons[li] }}"></i></span></div>{% endif %}{% endfor %}{% endfor %}
+      </div>
+      {% else %}
+      <div class="label label--small lg:label--large">Weather data unavailable.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="title_bar shrink-0">
+    <span class="title">SF Microclimates</span>
+    <span class="instance">{% if data.size > 0 %}{{ data[0].current.time | date: "%A, %B %-d" }} &nbsp;&middot;&nbsp; Updated {{ data[0].current.time | date: "%-I:%M %p" }} &nbsp;&middot;&nbsp; Range {{ tmin }}&ndash;{{ tmax }}° &nbsp;&middot;&nbsp; Open-Meteo{% else %}Weather data unavailable.{% endif %}</span>
+  </div>
+</div>

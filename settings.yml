@@ -1,0 +1,80 @@
+# SF Microclimates — public recipe (private plugin, Step 5)
+# Created Dec 4, 2026. NOT submitted for review — Step 6 is separate.
+# DEPLOYED Dec 4, 2026 to setting 560759 (created by recipe/deploy.py
+# --create). The live OG plugin is setting 547810 (static strategy,
+# cron-pushed image) and MUST NOT be reconfigured for this recipe.
+#
+# Setup (done via the TRMNL API, or the dashboard):
+#   POST /api/plugin_settings {"name": "SF Microclimates", "plugin_id": 37}
+#   PATCH /api/plugin_settings/<new-id>/settings with the fields below
+#   PUT /api/plugin_settings/<new-id>/markup/<size> with the .liquid files
+#   (recipe/deploy.py does the PATCH + PUTs; pass --create to also
+#   create the setting)
+#
+# IMPORTANT: set the playlist item to 4 Grays on the device. The 4 Grays
+# palette cannot be forced by a recipe — it is per-device and per-playlist-item.
+# The recipe description must tell users this.
+
+name: San Francisco Microclimates
+description: >-
+  San Francisco weather, neighborhood by neighborhood. Live temperatures
+  for 10 SF neighborhoods on a map of the city, with a Warmest to Coldest
+  ranking. Data from Open-Meteo (HRRR model, 3 km grid). Set this playlist
+  item to 4 Grays for the best look.
+strategy: polling
+polling_verb: get
+# One Worker call for all 10 neighborhoods, in the same order as the
+# NAMES list in the templates (Outer Sunset, Richmond, Mission, SoMa,
+# Potrero Hill, Bernal Heights, Noe Valley, Marina, Bayview, Lakeshore).
+# The Worker returns the raw Open-Meteo forecast array verbatim, so the
+# templates parse it exactly as they did the direct Open-Meteo response.
+# Dec 15, 2026: TRMNL polls the Worker instead of api.open-meteo.com
+# directly — TRMNL's shared origin kept getting 429 from Open-Meteo
+# (63 plugin errors in 14 days). The Worker reuses its 10-minute cached
+# fetch for both the map and this endpoint, so the ranking poll adds no
+# upstream calls. Same HRRR model, coordinates and timezone as before.
+# No NWS fallback in the public version (spec, Nov 22).
+polling_url: >-
+  https://sf-microclimates-map.250degrees.workers.dev/data?temp_unit={{ temp_unit | default: 'fahrenheit' }}
+polling_headers: ""
+polling_body: ""
+refresh_interval: 30
+no_screen_padding: "yes"
+dark_mode: "no"
+framework_version: latest
+
+# Custom fields (form builder). Only temp_unit is a field: templates
+# cannot read custom fields on the device (TRMNL renders them empty
+# server-side — confirmed on device Aug 2026, see recipe/README.md), so
+# a field only works when its value goes into the polling URL. temp_unit
+# does exactly that (temperature_unit=... above). show_condition and
+# list_sort from the Nov 22 spec are NOT fields: there is no way to get
+# their values into the templates without a backend, so the recipe
+# always shows the condition word and always sorts Warmest first (both
+# are the spec defaults and the local design). A dead toggle that
+# silently does nothing would be worse than no toggle.
+#
+# Option values are substituted VERBATIM into the polling URL (no
+# URL-encoding, no Label:Value splitting in the current editor), so the
+# options must be bare URL-safe values -- no spaces, no colons, no
+# pretty labels. "fahrenheit"/"celsius" survive slugification unchanged.
+custom_fields:
+  - keyname: temp_unit
+    name: Temperature Unit
+    field_type: select
+    description: Fahrenheit or Celsius for all temperatures on the map.
+    options:
+      - fahrenheit
+      - celsius
+    default: fahrenheit
+
+# Templates (all four required for a recipe):
+#   full.liquid            800x480 — map with labels + ranking (the design)
+#   half_horizontal.liquid 800x240 — map (no labels) + ranking
+#   half_vertical.liquid   400x480 — map with 2-line labels + ranking
+#   quadrant.liquid        400x240 — map (no labels) + ranking
+# The base map image (recipe/sf-microclimate-base-800x445.png) is
+# embedded as a base64 data URI by recipe/deploy.py at deploy time
+# (token __BASE_MAP_DATA_URI__); the .liquid files carry the token so
+# they stay readable. The image is 8 KB (~11 KB base64), well inside
+# TRMNL's 102,400-byte markup limit per layout.
